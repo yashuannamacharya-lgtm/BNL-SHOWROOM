@@ -1,0 +1,6 @@
+{
+  "name": "BNL — Luxury Superbike Showroom",
+  "description": "Interactive 3D luxury superbike showroom featuring the Kawasaki Ninja H2R, flagship collection, live exhaust audio, comparison matrix, and BIKE AI concierge.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'yashuannamacharya@gmail.com';
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'referenceId',
+          'userId',
+          'name',
+          'email',
+          'bikeId',
+          'modelName',
+          'inquiryType',
+          'message',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referenceId',
+          'userId',
+          'name',
+          'email',
+          'bikeId',
+          'modelName',
+          'inquiryType',
+          'message',
+          'status',
+          'createdAt'
+        ]) &&
+        data.referenceId is string &&
+        data.referenceId.size() >= 9 &&
+        data.referenceId.size() <= 12 &&
+        data.referenceId.matches('^BNL-[A-Z0-9]{5}$') &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string &&
+        data.name.size() >= 2 &&
+        data.name.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 180 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.bikeId is string &&
+        data.bikeId.size() >= 1 &&
+        data.bikeId.size() <= 40 &&
+        data.bikeId.matches('^[a-z0-9\\-]+$') &&
+        data.modelName is string &&
+        data.modelName.size() >= 1 &&
+        data.modelName.size() <= 120 &&
+        data.inquiryType is string &&
+        data.inquiryType in [
+          'Private Showroom Viewing',
+          'Track Allocation & Logistics',
+          'Bespoke Livery & Carbon Spec',
+          'Trade-In Valuation'
+        ] &&
+        data.message is string &&
+        data.message.size() <= 1500 &&
+        data.status is string &&
+        data.status in ['new', 'scheduled', 'completed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isForwardStatusTransition(oldStatus, newStatus) {
+      return (oldStatus == 'new' && newStatus in ['scheduled', 'completed']) ||
+        (oldStatus == 'scheduled' && newStatus == 'completed');
+    }
+
+    match /inquiries/{inquiryId} {
+      // Single-document read restricted to owner or verified admin (PII isolation)
+      allow get: if isSignedIn() &&
+        isValidId(inquiryId) &&
+        (existing().userId == request.auth.uid || isAdmin());
+
+      // Scoped list query: enforces owner filter or verified admin at rule layer
+      allow list: if isSignedIn() &&
+        (existing().userId == request.auth.uid || isAdmin());
+
+      // Create: verified user creating their own inquiry with server timestamp and initial status
+      allow create: if isVerified() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+
+      // Action-based update: only verified admin can advance status forward before terminal 'completed' state
+      allow update: if isVerified() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        isAdmin() &&
+        existing().status != 'completed' &&
+        isForwardStatusTransition(existing().status, incoming().status) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+
+      // Delete: owner or verified admin
+      allow delete: if isSignedIn() &&
+        isValidId(inquiryId) &&
+        (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

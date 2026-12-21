@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "A private showroom concierge inquiry submitted by a verified user.",
+      "type": "object",
+      "properties": {
+        "referenceId": {
+          "type": "string",
+          "pattern": "^BNL-[A-Z0-9]{5}$",
+          "minLength": 9,
+          "maxLength": 12,
+          "description": "Showroom inquiry reference identifier."
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the submitting client."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full name of the client."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "minLength": 5,
+          "maxLength": 180,
+          "description": "Verified contact email address."
+        },
+        "bikeId": {
+          "type": "string",
+          "pattern": "^[a-z0-9\\-]+$",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Catalog identifier for the motorcycle of interest."
+        },
+        "modelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the motorcycle of interest."
+        },
+        "inquiryType": {
+          "type": "string",
+          "enum": [
+            "Private Showroom Viewing",
+            "Track Allocation & Logistics",
+            "Bespoke Livery & Carbon Spec",
+            "Trade-In Valuation"
+          ],
+          "description": "Type of concierge request."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500,
+          "description": "Optional preferred schedule or acquisition notes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "scheduled", "completed"],
+          "description": "Concierge handling status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        }
+      },
+      "required": [
+        "referenceId",
+        "userId",
+        "name",
+        "email",
+        "bikeId",
+        "modelName",
+        "inquiryType",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Private showroom inquiries containing client PII, isolated to the submitting owner and verified showroom admin."
+    }
+  }
+}
